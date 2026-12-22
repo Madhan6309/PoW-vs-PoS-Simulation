@@ -40,7 +40,7 @@ def render() -> None:
             result = pos.validate_block(state.chain, parse_transactions(text))
         except NoValidatorsError as error:
             st.warning(str(error))
-        except BlockchainError as error:
+        except (BlockchainError, ValueError) as error:
             st.error(str(error))
         else:
             state.pos_results.append(result)
@@ -55,8 +55,7 @@ def render() -> None:
         last = state.pos_results[-1]
         st.header("Latest result")
         cols = st.columns(4)
-        cols[0].metric("Selected validator",
-                       escape_markdown(last.validator.name))
+        cols[0].metric("Selected validator", last.validator.name)
         cols[1].metric("Stake", f"{last.validator.stake:,.2f}")
         cols[2].metric("Probability when picked",
                        f"{last.selection_probability:.2%}")
@@ -74,4 +73,6 @@ def render() -> None:
     st.write("Each validator's chance is its stake divided by the total stake. "
              "Someone holding 60 of 100 staked coins is picked about 60% of "
              "the time over many rounds, but any validator can win one round. "
-             "This model has no signatures, slashing or network voting.")
+             "This educational model uses Python's pseudorandom generator (not "
+             "production-grade cryptographic randomness) and has no signatures, "
+             "slashing, or network voting.")

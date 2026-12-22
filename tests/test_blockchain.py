@@ -4,7 +4,15 @@ import json
 
 import pytest
 
-from core.blockchain import GENESIS_PREVIOUS_HASH, Block, Blockchain, BlockchainError
+from core.blockchain import (
+    GENESIS_PREVIOUS_HASH,
+    MAX_JSON_DEPTH,
+    MAX_TRANSACTION_JSON_BYTES,
+    Block,
+    Blockchain,
+    BlockchainError,
+    validate_transaction_json,
+)
 
 
 def add(chain, text="A pays B 5", mechanism="PoW"):
@@ -122,3 +130,39 @@ def test_invalid_transactions_rejected(bad):
 def test_invalid_mechanism_rejected():
     with pytest.raises(BlockchainError):
         Blockchain().create_block(["x"], "PoA")
+
+
+@pytest.mark.parametrize("field,bad", [
+    ("index", True),
+    ("nonce", False),
+    ("previous_hash", "not-a-hex-hash"),
+    ("previous_hash", "A" * 64),
+    ("previous_hash", "0" * 63),
+])
+def test_strict_block_field_validation(field, bad):
+    fields = {"index": 1, "transactions": ["x"], "previous_hash": "0" * 64,
+              "consensus_mechanism": "PoW", field: bad}
+    with pytest.raises(BlockchainError):
+        Block(**fields)
+
+
+def test_add_block_rejects_malformed_current_hash():
+    chain = Blockchain()
+    block = chain.create_block(["x"], "PoW")
+    block.current_hash = "Z" * 64
+    with pytest.raises(BlockchainError, match="64-character"):
+        chain.add_block(block)
+
+
+def test_verify_flags_malformed_hash_format(chain):
+    chain.blocks[1].current_hash = "bad-hash"
+    assert "Stored hash format is invalid." in chain.verify().errors[1]
+
+
+def test_validate_transaction_json():
+    assert validate_transaction_json('["Alice pays Bob 5"]') == ["Alice pays Bob 5"]
+    deep = "[" * (MAX_JSON_DEPTH + 1) + "]" * (MAX_JSON_DEPTH + 1)
+    huge = json.dumps(["x" * MAX_TRANSACTION_JSON_BYTES])
+    for bad in ("", "{bad", "{}", deep, huge, '[""]'):
+        with pytest.raises(BlockchainError):
+            validate_transaction_json(bad)

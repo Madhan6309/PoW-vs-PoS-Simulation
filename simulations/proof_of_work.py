@@ -5,6 +5,7 @@ Educational model: one miner, no network and no difficulty adjustment.
 """
 from __future__ import annotations
 
+import math
 import time
 from dataclasses import dataclass
 
@@ -14,6 +15,7 @@ MIN_DIFFICULTY = 1
 MAX_DIFFICULTY = 5  # keeps the web app responsive on small cloud servers
 DEFAULT_MAX_ATTEMPTS = 20_000_000
 DEFAULT_MAX_SECONDS = 60.0
+SAMPLE_ATTEMPT_LIMIT = 5
 
 
 class MiningError(RuntimeError):
@@ -30,6 +32,7 @@ class MiningResult:
     difficulty: int
     attempts: int
     duration_seconds: float
+    sample_attempts: tuple[tuple[int, str], ...] = ()
 
     @property
     def hashes_per_second(self) -> float:
@@ -54,8 +57,11 @@ class ProofOfWork:
                 f"{MIN_DIFFICULTY} to {MAX_DIFFICULTY}.")
         if not _is_positive_int(max_attempts):
             raise ValueError("max_attempts must be a positive whole number.")
-        if not max_seconds > 0:
-            raise ValueError("max_seconds must be above zero.")
+        if (isinstance(max_seconds, bool)
+                or not isinstance(max_seconds, (int, float))
+                or not math.isfinite(max_seconds)
+                or max_seconds <= 0):
+            raise ValueError("max_seconds must be a finite number above zero.")
         self.max_seconds = max_seconds
         self.difficulty = difficulty
         self.max_attempts = max_attempts
@@ -76,6 +82,7 @@ class ProofOfWork:
         block = chain.create_block(transactions, "PoW")
 
         start = time.perf_counter()
+        samples: list[tuple[int, str]] = []
         for nonce in range(self.max_attempts):
             # Check the clock only now and then to keep the loop fast.
             if (nonce and nonce % 4096 == 0
@@ -85,12 +92,16 @@ class ProofOfWork:
                     "Try again or lower the difficulty.")
             block.nonce = nonce
             digest = block.compute_hash()
+            if len(samples) < SAMPLE_ATTEMPT_LIMIT:
+                samples.append((nonce, digest))
             if digest.startswith(self.target_prefix):
                 duration = time.perf_counter() - start
+                if not samples or samples[-1][0] != nonce:
+                    samples.append((nonce, digest))
                 block.current_hash = digest  # finalize with the winning hash
                 stored = chain.add_block(block)
                 return MiningResult(stored, nonce, digest, self.difficulty,
-                                    nonce + 1, duration)
+                                    nonce + 1, duration, tuple(samples))
         raise MiningError(
             f"No valid hash in {self.max_attempts:,} attempts. "
             "Lower the difficulty or raise the limit.")

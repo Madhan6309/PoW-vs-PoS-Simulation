@@ -3,20 +3,37 @@ import copy
 
 import streamlit as st
 
-from utils.helpers import escape_markdown, filter_blocks
+from utils.helpers import MAX_SEARCH_LENGTH, escape_markdown, filter_blocks
 
 
 def render() -> None:
     state = st.session_state
     st.title("Blockchain Explorer")
     chain = state.chain
+    tamper_info = None
     if len(chain.blocks) == 1:
         st.info("Only the genesis block exists. Mine or validate a block to grow the chain.")
-    elif st.toggle("Simulate tampering with block 1 (on a copy)"):
+    elif st.toggle("Simulate tampering on a copy"):
+        indices = list(range(1, len(chain.blocks)))
+        target_index = st.selectbox("Block to tamper with (copy only)", indices, index=0)
+        original_hash = chain.blocks[target_index].current_hash
         chain = copy.deepcopy(chain)
-        chain.blocks[1].transactions[0] += " (altered)"
+        chain.blocks[target_index].transactions[0] += " (altered)"
+        recomputed_hash = chain.blocks[target_index].compute_hash()
+        tamper_info = (target_index, original_hash, recomputed_hash)
 
     errors = chain.verify().errors  # checked once per page run
+    if tamper_info:
+        idx, orig_h, new_h = tamper_info
+        st.info(
+            f"Simulated edit on a **copy** of block {idx}. "
+            "Your real session blockchain is untouched."
+        )
+        left, right = st.columns(2)
+        left.caption("Original stored hash")
+        left.code(orig_h, language=None, wrap_lines=True)
+        right.caption("Recomputed hash after edit")
+        right.code(new_h, language=None, wrap_lines=True)
     if st.button("Verify chain integrity"):
         if not errors:
             st.success(f"All {len(chain.blocks)} blocks passed verification.")
@@ -25,10 +42,15 @@ def render() -> None:
             st.warning(f"Verification failed at block {bad}. Your real chain is unchanged.")
 
     query = st.text_input("Search by block index or hash",
+                          max_chars=MAX_SEARCH_LENGTH,
                           help="Up to 6 digits searches the index. "
                                "Anything else searches the current hash.")
     mechanism = st.selectbox("Consensus mechanism", ["All", "Genesis", "PoW", "PoS"])
-    found = filter_blocks(chain.blocks, query, mechanism)
+    try:
+        found = filter_blocks(chain.blocks, query, mechanism)
+    except ValueError as error:
+        st.error(str(error))
+        found = []
     if not found:
         st.warning("No blocks match. Clear the search or choose All.")
 

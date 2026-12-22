@@ -101,3 +101,30 @@ def test_corrupted_chain_rejected(pos):
 def test_invalid_transactions(pos):
     with pytest.raises(BlockchainError):
         pos.validate_block(Blockchain(), [])
+
+
+def test_selection_history_and_copy_isolation(pos):
+    chain = Blockchain()
+    first = pos.validate_block(chain, ["one"])
+    second = pos.validate_block(chain, ["two"])
+    history = pos.history
+    assert history == [first, second]
+    history.clear()
+    assert len(pos.history) == 2
+
+
+def test_seeded_selection_reproducible():
+    def run_once():
+        p = ProofOfStake(rng=random.Random(123))
+        p.register("Alice", 70)
+        p.register("Bob", 30)
+        return [p.select_validator().name for _ in range(10)]
+    assert run_once() == run_once()
+
+
+def test_large_valid_boundary_stake():
+    pos = ProofOfStake(rng=random.Random(1))
+    pos.register("Whale", 1e12)
+    pos.register("Minnow", 1.0)
+    assert pos.total_stake == 1e12 + 1.0
+    assert pos.probabilities()["Whale"] > 0.999999999

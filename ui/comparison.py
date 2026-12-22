@@ -15,7 +15,10 @@ ROWS = [
     ("Energy use", "High", "Low"),
     ("Hardware", "ASICs or GPUs at real scale", "Ordinary server and a reliable connection"),
     ("Security rests on", "Cost of computing power", "Value of stake that can be lost"),
+    ("Decentralization", "Tends to concentrate in large mining pools", "Tends to concentrate among large token holders"),
+    ("Transaction validation", "Miners bundle and hash transactions until target met", "Chosen validator proposes; peer validators attest"),
     ("Scalability", "Limited; Bitcoin handles about 7 transactions per second", "Easier to combine with scaling layers; not automatically fast"),
+    ("Practical applications", "Bitcoin, Litecoin, Dogecoin", "Ethereum, Cardano, Solana (hybrid)"),
     ("Advantages", "Long track record, simple to verify", "Energy efficient, no mining race"),
     ("Disadvantages", "Energy and hardware cost, mining pools", "Stake concentration, more complex rules"),
 ]

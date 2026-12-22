@@ -35,9 +35,10 @@ class Validator:
         if (isinstance(self.stake, bool)
                 or not isinstance(self.stake, (int, float))):
             raise ValueError("Stake must be a number.")
-        if not 0 < self.stake <= MAX_STAKE or math.isnan(self.stake):
+        if (not math.isfinite(self.stake)
+                or not 0 < self.stake <= MAX_STAKE):
             raise ValueError(
-                f"Stake must be above zero and at most {MAX_STAKE:,.0f}.")
+                f"Stake must be a finite number above zero and at most {MAX_STAKE:,.0f}.")
         # frozen dataclass: normalise through object.__setattr__
         object.__setattr__(self, "name", self.name.strip())
         object.__setattr__(self, "stake", float(self.stake))
@@ -59,6 +60,12 @@ class ProofOfStake:
     def __init__(self, rng: random.Random | None = None) -> None:
         self._validators: dict[str, Validator] = {}
         self._rng = rng or random.Random()  # pass a seeded one for tests
+        self._history: list[ValidationResult] = []
+
+    @property
+    def history(self) -> list[ValidationResult]:
+        """Return a shallow copy of recorded validation rounds."""
+        return list(self._history)
 
     @property
     def validators(self) -> list[Validator]:
@@ -102,6 +109,8 @@ class ProofOfStake:
         stored = chain.add_block(block)
         is_valid = chain.verify().is_valid
         duration = time.perf_counter() - start
-        return ValidationResult(
+        result = ValidationResult(
             stored, validator, self.total_stake,
             self.probabilities()[validator.name], duration, is_valid)
+        self._history.append(result)
+        return result

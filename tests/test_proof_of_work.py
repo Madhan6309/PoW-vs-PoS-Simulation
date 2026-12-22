@@ -75,3 +75,16 @@ def test_corrupted_chain_is_not_mined():
 def test_invalid_transactions():
     with pytest.raises(BlockchainError):
         ProofOfWork(1).mine(Blockchain(), [])
+
+
+@pytest.mark.parametrize("bad", [0, -1, True, False, float("nan"), float("inf"), "5", None])
+def test_invalid_max_seconds(bad):
+    with pytest.raises(ValueError):
+        ProofOfWork(1, max_seconds=bad)
+
+
+def test_sample_attempts_recorded():
+    result = ProofOfWork(2).mine(Blockchain(), ["sample"])
+    assert result.sample_attempts
+    assert result.sample_attempts[-1] == (result.nonce, result.hash)
+    assert result.sample_attempts[0][0] == 0

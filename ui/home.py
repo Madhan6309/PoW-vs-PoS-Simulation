@@ -35,8 +35,28 @@ def render(pages) -> None:
     st.page_link(pages[3], label="Compare the two methods")
     st.page_link(pages[4], label="Explore the blockchain")
 
+    st.header("What is consensus?")
+    st.write("A blockchain has no central bank or administrator. A consensus "
+             "mechanism is the shared rulebook that lets participants agree "
+             "which block is valid next and keeps every copy of the ledger in "
+             "sync.")
+
     st.header("Project objectives")
     st.markdown("- Show how mining and staking choose a block producer.\n"
                 "- Show how hashes link blocks and expose tampering.\n"
                 "- Compare the effort each method needs.")
+
+    st.header("Getting started")
+    st.markdown(
+        "1. Open **Proof of Work** and mine a block at difficulty 2 or 3.\n"
+        "2. Open **Proof of Stake**, register 2–3 validators, and validate a block.\n"
+        "3. Open **Comparison** to inspect charts or run a repeatable benchmark.\n"
+        "4. Open **Blockchain Explorer** to inspect hashes and test safe tampering."
+    )
     st.page_link(pages[2], label="Read about the project")
+    st.divider()
+    st.caption(
+        "Educational academic simulation built with Python, Streamlit, and Plotly. "
+        "All timings and energy estimates are illustrative local values, not real-world "
+        "blockchain benchmarks."
+    )

@@ -45,6 +45,24 @@ def render() -> None:
         cols[3].metric("Difficulty", last.difficulty)
         st.write("Block hash")
         st.code(last.hash, language=None, wrap_lines=True)
+        if last.sample_attempts:
+            st.subheader("Sample nonce attempts")
+            st.caption(
+                "Shows the first attempts plus the winning nonce so you can see "
+                "how changing the nonce completely changes the SHA-256 hash."
+            )
+            st.dataframe(pd.DataFrame([
+                {
+                    "Nonce": nonce,
+                    "Hash prefix": f"{digest[:18]}…",
+                    "Matches target": digest.startswith("0" * last.difficulty),
+                }
+                for nonce, digest in last.sample_attempts
+            ]), hide_index=True)
+        st.caption(
+            "Local simulation timing only — depends on this computer's CPU and "
+            "Python speed, not real-world mining networks."
+        )
         st.header("Mining history")
         st.dataframe(pd.DataFrame([{
             "Block": r.block.index, "Difficulty": r.difficulty,

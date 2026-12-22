@@ -16,6 +16,46 @@ MECHANISMS = ("PoW", "PoS")
 # Every mining attempt re-hashes all transactions, so their size is limited.
 MAX_TRANSACTIONS = 20
 MAX_TRANSACTION_LENGTH = 200
+MAX_TRANSACTION_JSON_BYTES = 8_192
+MAX_JSON_DEPTH = 4
+_HEX_CHARS = frozenset("0123456789abcdef")
+
+
+def _is_non_negative_int(value) -> bool:
+    # bool is a subclass of int, so exclude it explicitly.
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+
+def _is_sha256_hex(value) -> bool:
+    return (isinstance(value, str) and len(value) == 64
+            and all(ch in _HEX_CHARS for ch in value))
+
+
+def _check_json_depth(value, depth: int = 0) -> None:
+    if depth > MAX_JSON_DEPTH:
+        raise BlockchainError(
+            f"Transaction JSON nesting cannot exceed {MAX_JSON_DEPTH} levels.")
+    if isinstance(value, dict):
+        for item in value.values():
+            _check_json_depth(item, depth + 1)
+    elif isinstance(value, list):
+        for item in value:
+            _check_json_depth(item, depth + 1)
+
+
+def validate_transaction_json(raw: str) -> list[str]:
+    """Safely parse and validate a JSON array of transaction strings."""
+    if not isinstance(raw, str) or not raw.strip():
+        raise BlockchainError("Transaction JSON must be non-empty text.")
+    if len(raw.encode("utf-8", errors="replace")) > MAX_TRANSACTION_JSON_BYTES:
+        raise BlockchainError(
+            f"Transaction JSON cannot exceed {MAX_TRANSACTION_JSON_BYTES} bytes.")
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError as error:
+        raise BlockchainError("Transaction JSON is malformed.") from error
+    _check_json_depth(parsed)
+    return _clean_transactions(parsed)
 
 
 class BlockchainError(ValueError):
@@ -58,10 +98,13 @@ class Block:
     current_hash: str = ""
 
     def __post_init__(self) -> None:
-        if not isinstance(self.index, int) or self.index < 0:
+        if not _is_non_negative_int(self.index):
             raise BlockchainError("Index must be a non-negative integer.")
-        if not isinstance(self.nonce, int) or self.nonce < 0:
+        if not _is_non_negative_int(self.nonce):
             raise BlockchainError("Nonce must be a non-negative integer.")
+        if not _is_sha256_hex(self.previous_hash):
+            raise BlockchainError(
+                "Previous hash must be a 64-character lowercase hex string.")
         if self.consensus_mechanism not in (*MECHANISMS, GENESIS_MECHANISM):
             raise BlockchainError(
                 f"Unknown consensus mechanism: {self.consensus_mechanism!r}")
@@ -131,6 +174,8 @@ class Blockchain:
             raise BlockchainError("Chain is corrupted; refusing to extend it.")
         if not block.current_hash:
             raise BlockchainError("Block is not finalized.")
+        if not _is_sha256_hex(block.current_hash):
+            raise BlockchainError("Current hash must be a 64-character lowercase hex string.")
         if not block.has_valid_hash():
             raise BlockchainError("Block changed after it was finalized.")
         if block.index != len(self.blocks):
@@ -154,6 +199,8 @@ class Blockchain:
             found = []
             if block.index != position:
                 found.append("Index is out of sequence.")
+            if not _is_sha256_hex(block.current_hash):
+                found.append("Stored hash format is invalid.")
             try:
                 if not block.has_valid_hash():
                     found.append("Stored hash does not match block data.")
